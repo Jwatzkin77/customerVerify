@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test';
+
+import { TestObjectsManager } from '@src/helpers/TestObjectsManager';
+import { CustomerService } from '@src/services/CustomerService';
+import { ShopperFactory } from '@src/factories/ShopperFactory';
+import { test } from '@src/fixtures/admin-page-fixture';
+import { OrderStatus, PaymentStatus, TestObjectsManager } from '@src/helpers/TestObjectsManager';
+import { ICreditCardDetails } from '@src/interfaces/CreditCardDetails';
+import { MOTOPage } from '@src/ui/control-panel/pages/orders/MOTOPage';
+import testPaymentProviderCardDetails from '@testdata/payments/testpaymentprovider/TestPaymentProviderCardDetails';
+
+// Provider setup details - Test payment is automatically set up for default currency
+const paymentProviderName = 'Test payment provider';
+
+// Payment method details
+const creditCardDetails: ICreditCardDetails = testPaymentProviderCardDetails.testCard;
+const testObjectsManager = new TestObjectsManager();
+const customerService = new CustomerService();
+
+test(
+  'Validate the creation of new manual order (MOTO) - Test payment provider',
+  {
+    tag: ['@test-payment-provider @manual-order @regression'],
+  },
+  async ({ adminPage }) => {
+    const motoPage = new MOTOPage(adminPage);
+    const testObjectsManager = new TestObjectsManager();
+    const shopper = ShopperFactory.buildNewShopper();
+
+    await test.step(`Merchant/retailer creates a manual order (MOTO)`, async () => {
+      await motoPage.prepareManualOrDraftOrderWithDefaults(shopper);
+      await motoPage.placeManualOrder(paymentProviderName, creditCardDetails);
+    });
+
+    await test.step(`Validate details for manual order`, async () => {
+      // Get order ID
+      const orderId = await testObjectsManager.ordersService.getLastOrderId(shopper.email);
+
+      // Validate order details
+      await testObjectsManager.validateOrderDetails.verifyOrderDetailsWithPolling(
+        orderId,
+        PaymentStatus.CAPTURED,
+        OrderStatus.AWAITING_FULFILLMENT,
+        paymentProviderName,
+      );
+    });
+  },
+);
+
+///Users/chad.taylor/Desktop/funk_tests_12.5.25/functional-tests/tests/ui/domain/payments/test-payment/TestPaymentMOTO.spec.ts
+
+test(
+  'Get customers',
+  {
+    tag: ['@customers'],
+  },
+
+//verify shopper.email.. as an existing customer...
+
+test(
+  'Delete customers',
+  {
+    tag: ['@customers'],
+  },
+  async () => {
+    await test.step('Create new customers', async () =>
+      await customerService.createCustomers([
+        {
+          email: 'jack.doe@example.com',
+          first_name: 'Jack',
+          last_name: 'Doe',
+        },
+        {
+          email: 'jade.doe@example.com',
+          first_name: 'Jade',
+          last_name: 'Doe',
+          company: 'BigCommerce',
+          phone: '04123456',
+          notes: 'Some notes',
+          tax_exempt_category: 'Tax exempted',
+          accepts_product_review_abandoned_cart_emails: true,
+          store_credit_amounts: [{ amount: 100 }],
+          channel_ids: [1],
+        },
+      ]));
+
+    const customersFetchedBeforeDeletion =
+      await test.step('Get customers before deletion', async () =>
+        await customerService.getCustomers());
+
+    await test.step('Verify customers are created', () =>
+      expect(customersFetchedBeforeDeletion).toHaveLength(2));
+
+    await test.step('Delete customers', async () =>
+      await customerService.deleteCustomers(customersFetchedBeforeDeletion.map(({ id }) => id)));
+
+    const customersFetchedAfterDeletion =
+      await test.step('Get customers after deletion', async () =>
+        await customerService.getCustomers());
+
+    await test.step('Verify results', () => {
+      expect(customersFetchedAfterDeletion).toHaveLength(0);
+    });
+  },
+);
+
+test.afterEach(async () => {
+  await testObjectsManager.customerManager.deleteAllCustomers();
+});
+
+///Users/chad.taylor/Desktop/funk_tests_12.5.25/functional-tests/tests/api/v3/customers/CustomersV3.spec.ts
